@@ -1,0 +1,19 @@
+# Testa API:t med tillägget REST Client i VS Code:
+# klicka på "Send Request" ovanför varje förfrågan.
+
+@baseUrl = http://localhost:3000
+
+### Startsidan → 200
+GET {{baseUrl}}/
+
+### Hälsokontroll → 200
+GET {{baseUrl}}/health
+
+### En adress som inte finns → 404
+GET {{baseUrl}}/finns-inte
+
+### Trasig JSON → 400
+POST {{baseUrl}}/finns-inte
+Content-Type: application/json
+
+{ "trasig": }
