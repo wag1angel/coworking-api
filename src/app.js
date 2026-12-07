@@ -1,6 +1,7 @@
 import express from "express";
 import { requestLogger } from "./middleware/requestLogger.js";
 import { notFound, errorHandler } from "./middleware/errors.js";
+import { authRouter } from "./routes/auth.js";
 
 export const app = express();
 
@@ -17,6 +18,8 @@ app.get("/", (req, res) => {
 app.get("/health", (req, res) => {
   res.json({ status: "ok" });
 });
+
+app.use(authRouter); // POST /register, POST /login, GET /me
 
 // 4. Ingen rutt matchade
 app.use(notFound);

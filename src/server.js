@@ -3,9 +3,12 @@ import { connectDB } from "./config/db.js";
 
 const port = Number(process.env.PORT ?? 3000);
 
-if (!process.env.MONGODB_URI) {
-  console.error("MONGODB_URI saknas. Kopiera .env.example till .env och fyll i den.");
-  process.exit(1);
+// Stoppa direkt om en hemlighet saknas, i stället för att krascha senare
+for (const name of ["MONGODB_URI", "JWT_SECRET"]) {
+  if (!process.env[name]) {
+    console.error(`${name} saknas. Kopiera .env.example till .env och fyll i den.`);
+    process.exit(1);
+  }
 }
 
 try {

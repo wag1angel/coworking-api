@@ -1,19 +1,77 @@
 # Testa API:t med tillägget REST Client i VS Code:
 # klicka på "Send Request" ovanför varje förfrågan.
+# Testa felen lika noga som det som fungerar.
 
 @baseUrl = http://localhost:3000
 
 ### Startsidan → 200
 GET {{baseUrl}}/
 
-### Hälsokontroll → 200
-GET {{baseUrl}}/health
-
 ### En adress som inte finns → 404
 GET {{baseUrl}}/finns-inte
 
 ### Trasig JSON → 400
-POST {{baseUrl}}/finns-inte
+POST {{baseUrl}}/register
 Content-Type: application/json
 
-{ "trasig": }
+{ "trasig":
+
+
+############ Registrering och inloggning ############
+
+### Registrera anna → 201 (id, namn och roll, ingen hash)
+POST {{baseUrl}}/register
+Content-Type: application/json
+
+{ "username": "anna", "password": "hemligt123" }
+
+### Samma namn igen → 409
+POST {{baseUrl}}/register
+Content-Type: application/json
+
+{ "username": "anna", "password": "hemligt123" }
+
+### Försök bli Admin vid registrering → 201, men role blir "User"
+POST {{baseUrl}}/register
+Content-Type: application/json
+
+{ "username": "hackare", "password": "hemligt123", "role": "Admin" }
+
+### För kort lösenord → 400
+POST {{baseUrl}}/register
+Content-Type: application/json
+
+{ "username": "bertil", "password": "kort" }
+
+### Injektionsförsök med ett objekt i stället för text → 400
+POST {{baseUrl}}/login
+Content-Type: application/json
+
+{ "username": { "$ne": null }, "password": "vadsomhelst" }
+
+### Fel lösenord → 401
+POST {{baseUrl}}/login
+Content-Type: application/json
+
+{ "username": "anna", "password": "fel-lösenord" }
+
+### Logga in som anna → 200 { token }
+# @name loginAnna
+POST {{baseUrl}}/login
+Content-Type: application/json
+
+{ "username": "anna", "password": "hemligt123" }
+
+###
+@annaToken = {{loginAnna.response.body.$.token}}
+
+### Vem är jag? Utan token → 401
+GET {{baseUrl}}/me
+
+### Vem är jag? Med annas token → 200
+GET {{baseUrl}}/me
+Authorization: Bearer {{annaToken}}
+
+### Trasig token → 401
+GET {{baseUrl}}/me
+Authorization: Bearer abc.def.ghi
