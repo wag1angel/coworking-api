@@ -75,3 +75,100 @@ Authorization: Bearer {{annaToken}}
 ### Trasig token → 401
 GET {{baseUrl}}/me
 Authorization: Bearer abc.def.ghi
+
+
+############ Rum ############
+# Gör först en Admin. Registrera "chefen" här nedanför och kör sedan i terminalen:
+#   npm run make-admin -- chefen
+# Logga sedan in som chefen.
+
+### Registrera chefen → 201
+POST {{baseUrl}}/register
+Content-Type: application/json
+
+{ "username": "chefen", "password": "hemligt123" }
+
+### Logga in som chefen (efter make-admin) → 200, role ska vara "Admin"
+# @name loginAdmin
+POST {{baseUrl}}/login
+Content-Type: application/json
+
+{ "username": "chefen", "password": "hemligt123" }
+
+###
+@adminToken = {{loginAdmin.response.body.$.token}}
+
+### Skapa ett rum som Admin → 201
+# @name createRoom
+POST {{baseUrl}}/rooms
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "name": "Konferensrum 1", "capacity": 8, "type": "conference" }
+
+###
+@roomId = {{createRoom.response.body.$._id}}
+
+### Skapa ett rum som anna → 403
+POST {{baseUrl}}/rooms
+Authorization: Bearer {{annaToken}}
+Content-Type: application/json
+
+{ "name": "Annas rum", "capacity": 2, "type": "workspace" }
+
+### Skapa ett rum utan token → 401
+POST {{baseUrl}}/rooms
+Content-Type: application/json
+
+{ "name": "Rum utan token", "capacity": 2, "type": "workspace" }
+
+### Fel typ → 400
+POST {{baseUrl}}/rooms
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "name": "Rum X", "capacity": 4, "type": "kontor" }
+
+### Fält saknas → 400
+POST {{baseUrl}}/rooms
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "name": "Rum Y" }
+
+### Lista rummen som anna → 200
+GET {{baseUrl}}/rooms
+Authorization: Bearer {{annaToken}}
+
+### Ett rum → 200
+GET {{baseUrl}}/rooms/{{roomId}}
+Authorization: Bearer {{annaToken}}
+
+### Ett rum som inte finns → 404
+GET {{baseUrl}}/rooms/000000000000000000000000
+Authorization: Bearer {{annaToken}}
+
+### Uppdatera kapaciteten → 200, namnet är kvar
+PUT {{baseUrl}}/rooms/{{roomId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "capacity": 10 }
+
+### Kapacitet under 1 → 400
+PUT {{baseUrl}}/rooms/{{roomId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "capacity": 0 }
+
+### Ta bort rummet som anna → 403
+DELETE {{baseUrl}}/rooms/{{roomId}}
+Authorization: Bearer {{annaToken}}
+
+
+############ Städa (kör sist) ############
+
+### Ta bort rummet som Admin → 204
+DELETE {{baseUrl}}/rooms/{{roomId}}
+Authorization: Bearer {{adminToken}}
