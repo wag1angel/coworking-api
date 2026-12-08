@@ -167,8 +167,126 @@ DELETE {{baseUrl}}/rooms/{{roomId}}
 Authorization: Bearer {{annaToken}}
 
 
+############ Bokningar ############
+# Datumen skrivs i ISO-format. Z betyder UTC, svensk vintertid är +01:00.
+
+### Logga in som hackare (en vanlig användare till) → 200
+# @name loginHackare
+POST {{baseUrl}}/login
+Content-Type: application/json
+
+{ "username": "hackare", "password": "hemligt123" }
+
+###
+@hackareToken = {{loginHackare.response.body.$.token}}
+
+### Anna bokar rummet 09–11 → 201
+# @name createBooking
+POST {{baseUrl}}/bookings
+Authorization: Bearer {{annaToken}}
+Content-Type: application/json
+
+{ "roomId": "{{roomId}}", "startTime": "2027-01-15T09:00:00Z", "endTime": "2027-01-15T11:00:00Z" }
+
+###
+@bookingId = {{createBooking.response.body.$._id}}
+
+### Samma tid igen → 409, rummet är upptaget
+POST {{baseUrl}}/bookings
+Authorization: Bearer {{hackareToken}}
+Content-Type: application/json
+
+{ "roomId": "{{roomId}}", "startTime": "2027-01-15T09:00:00Z", "endTime": "2027-01-15T11:00:00Z" }
+
+### Delvis samma tid, 10–12 → 409
+POST {{baseUrl}}/bookings
+Authorization: Bearer {{hackareToken}}
+Content-Type: application/json
+
+{ "roomId": "{{roomId}}", "startTime": "2027-01-15T10:00:00Z", "endTime": "2027-01-15T12:00:00Z" }
+
+### Direkt efter, 11–12 → 201, krockar inte
+POST {{baseUrl}}/bookings
+Authorization: Bearer {{hackareToken}}
+Content-Type: application/json
+
+{ "roomId": "{{roomId}}", "startTime": "2027-01-15T11:00:00Z", "endTime": "2027-01-15T12:00:00Z" }
+
+### Sluttid före starttid → 400
+POST {{baseUrl}}/bookings
+Authorization: Bearer {{annaToken}}
+Content-Type: application/json
+
+{ "roomId": "{{roomId}}", "startTime": "2027-01-15T14:00:00Z", "endTime": "2027-01-15T13:00:00Z" }
+
+### Bakåt i tiden → 400
+POST {{baseUrl}}/bookings
+Authorization: Bearer {{annaToken}}
+Content-Type: application/json
+
+{ "roomId": "{{roomId}}", "startTime": "2020-01-15T09:00:00Z", "endTime": "2020-01-15T10:00:00Z" }
+
+### Datum som inte går att läsa → 400
+POST {{baseUrl}}/bookings
+Authorization: Bearer {{annaToken}}
+Content-Type: application/json
+
+{ "roomId": "{{roomId}}", "startTime": "imorgon", "endTime": "övermorgon" }
+
+### Rum som inte finns → 404
+POST {{baseUrl}}/bookings
+Authorization: Bearer {{annaToken}}
+Content-Type: application/json
+
+{ "roomId": "000000000000000000000000", "startTime": "2027-01-15T13:00:00Z", "endTime": "2027-01-15T14:00:00Z" }
+
+### Annas bokningar → 200, bara hennes egna
+GET {{baseUrl}}/bookings
+Authorization: Bearer {{annaToken}}
+
+### Alla bokningar som Admin → 200
+GET {{baseUrl}}/bookings
+Authorization: Bearer {{adminToken}}
+
+### Hackare försöker läsa annas bokning → 403
+GET {{baseUrl}}/bookings/{{bookingId}}
+Authorization: Bearer {{hackareToken}}
+
+### Hackare försöker ändra annas bokning → 403
+PUT {{baseUrl}}/bookings/{{bookingId}}
+Authorization: Bearer {{hackareToken}}
+Content-Type: application/json
+
+{ "startTime": "2027-01-15T13:00:00Z", "endTime": "2027-01-15T14:00:00Z" }
+
+### Anna förlänger till 12 → 409, krockar med hackares 11–12
+PUT {{baseUrl}}/bookings/{{bookingId}}
+Authorization: Bearer {{annaToken}}
+Content-Type: application/json
+
+{ "endTime": "2027-01-15T12:00:00Z" }
+
+### Anna flyttar sin bokning till 13–14 → 200
+PUT {{baseUrl}}/bookings/{{bookingId}}
+Authorization: Bearer {{annaToken}}
+Content-Type: application/json
+
+{ "startTime": "2027-01-15T13:00:00Z", "endTime": "2027-01-15T14:00:00Z" }
+
+### Hackare försöker ta bort annas bokning → 403
+DELETE {{baseUrl}}/bookings/{{bookingId}}
+Authorization: Bearer {{hackareToken}}
+
+### Admin tar bort annas bokning → 204
+DELETE {{baseUrl}}/bookings/{{bookingId}}
+Authorization: Bearer {{adminToken}}
+
+### Samma igen → 404
+DELETE {{baseUrl}}/bookings/{{bookingId}}
+Authorization: Bearer {{adminToken}}
+
 ############ Städa (kör sist) ############
 
-### Ta bort rummet som Admin → 204
+### Ta bort rummet som Admin → 204 (rummets bokningar tas bort också)
 DELETE {{baseUrl}}/rooms/{{roomId}}
 Authorization: Bearer {{adminToken}}

@@ -1,4 +1,5 @@
 import { Room } from "../models/Room.js";
+import { Booking } from "../models/Booking.js";
 import { httpError } from "../utils/httpError.js";
 import { isId } from "../utils/validation.js";
 
@@ -41,5 +42,7 @@ export async function updateRoom(req, res) {
 export async function deleteRoom(req, res) {
   const room = isId(req.params.id) ? await Room.findByIdAndDelete(req.params.id) : null;
   if (!room) throw httpError(404, "Rummet finns inte");
+  // Rummets bokningar tas bort också, annars pekar de på ett rum som inte finns
+  await Booking.deleteMany({ roomId: room._id });
   res.status(204).end();
 }
