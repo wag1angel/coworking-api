@@ -1,3 +1,5 @@
+import { logger } from "../config/logger.js";
+
 // Körs när ingen rutt matchade adressen
 export function notFound(req, res) {
   res.status(404).json({ error: `Finns inte: ${req.method} ${req.originalUrl}` });
@@ -35,7 +37,7 @@ export function errorHandler(err, req, res, next) {
     return res.status(err.status).json({ error: err.message });
   }
 
-  // Allt annat är ett fel i servern
-  console.error(err);
+  // Allt annat är ett fel i servern. Logga det, men visa inga detaljer för klienten.
+  logger.error(err.message, { stack: err.stack, url: req.originalUrl });
   res.status(500).json({ error: "Internt serverfel" });
 }

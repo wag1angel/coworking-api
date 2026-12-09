@@ -1,5 +1,6 @@
 import { Server } from "socket.io";
 import jwt from "jsonwebtoken";
+import { logger } from "./config/logger.js";
 
 let io = null;
 
@@ -24,8 +25,8 @@ export function initSocket(httpServer) {
     socket.join(`user:${id}`);
     if (role === "Admin") socket.join("admins");
 
-    console.log(`Socket ansluten: ${username}`);
-    socket.on("disconnect", () => console.log(`Socket frånkopplad: ${username}`));
+    logger.info(`Socket ansluten: ${username}`);
+    socket.on("disconnect", () => logger.info(`Socket frånkopplad: ${username}`));
   });
 
   return io;

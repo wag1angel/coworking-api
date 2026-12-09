@@ -1,6 +1,8 @@
 # Testa API:t med tillägget REST Client i VS Code:
 # klicka på "Send Request" ovanför varje förfrågan.
 # Testa felen lika noga som det som fungerar.
+# Får du 429 har du loggat in för många gånger: starta om servern
+# (räknaren ligger i minnet) eller vänta en kvart.
 
 @baseUrl = http://localhost:3000
 
@@ -136,7 +138,11 @@ Content-Type: application/json
 
 { "name": "Rum Y" }
 
-### Lista rummen som anna → 200
+### Lista rummen som anna → 200 (headern X-Cache: MISS första gången)
+GET {{baseUrl}}/rooms
+Authorization: Bearer {{annaToken}}
+
+### Lista rummen igen inom 60 sekunder → X-Cache: HIT, svaret kom från Redis
 GET {{baseUrl}}/rooms
 Authorization: Bearer {{annaToken}}
 
