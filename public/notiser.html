@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="sv">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Notiser – Coworking-API</title>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 2rem auto; padding: 0 1rem; }
+      form { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+      input, button { font: inherit; padding: 0.4rem 0.6rem; }
+      #status { color: #555; }
+      li { margin: 0.4rem 0; }
+    </style>
+  </head>
+  <body>
+    <h1>Notiser i realtid</h1>
+    <p>Logga in här. Skapa, ändra eller ta sedan bort en bokning med requests.http, så dyker notisen upp nedanför.</p>
+
+    <form id="login">
+      <input name="username" placeholder="Användarnamn" required />
+      <input name="password" type="password" placeholder="Lösenord" required />
+      <button>Logga in och lyssna</button>
+    </form>
+
+    <p id="status">Inte ansluten</p>
+    <ul id="list"></ul>
+
+    <!-- socket.io-servern delar ut klienten själv på den här adressen -->
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="notiser.js"></script>
+  </body>
+</html>

@@ -169,6 +169,8 @@ Authorization: Bearer {{annaToken}}
 
 ############ Bokningar ############
 # Datumen skrivs i ISO-format. Z betyder UTC, svensk vintertid är +01:00.
+# Vill du se notiserna: öppna http://localhost:3000/notiser.html,
+# logga in som anna eller chefen och kör sedan förfrågningarna här.
 
 ### Logga in som hackare (en vanlig användare till) → 200
 # @name loginHackare
@@ -179,6 +181,7 @@ Content-Type: application/json
 
 ###
 @hackareToken = {{loginHackare.response.body.$.token}}
+@hackareId = {{loginHackare.response.body.$.user._id}}
 
 ### Anna bokar rummet 09–11 → 201
 # @name createBooking
@@ -284,6 +287,35 @@ Authorization: Bearer {{adminToken}}
 ### Samma igen → 404
 DELETE {{baseUrl}}/bookings/{{bookingId}}
 Authorization: Bearer {{adminToken}}
+
+############ Användare (bara Admin) ############
+
+### Alla användare som Admin → 200, utan lösenord
+GET {{baseUrl}}/users
+Authorization: Bearer {{adminToken}}
+
+### Alla användare som anna → 403
+GET {{baseUrl}}/users
+Authorization: Bearer {{annaToken}}
+
+### Annas bokningar, sett av Admin → 200
+GET {{baseUrl}}/bookings?userId={{loginAnna.response.body.$.user._id}}
+Authorization: Bearer {{adminToken}}
+
+### Admin försöker ta bort sig själv → 400
+DELETE {{baseUrl}}/users/{{loginAdmin.response.body.$.user._id}}
+Authorization: Bearer {{adminToken}}
+
+### Ta bort hackare som Admin → 204, hans bokningar tas bort också
+DELETE {{baseUrl}}/users/{{hackareId}}
+Authorization: Bearer {{adminToken}}
+
+### Hackares gamla token kan inte boka längre → 401
+POST {{baseUrl}}/bookings
+Authorization: Bearer {{hackareToken}}
+Content-Type: application/json
+
+{ "roomId": "{{roomId}}", "startTime": "2027-01-16T09:00:00Z", "endTime": "2027-01-16T10:00:00Z" }
 
 ############ Städa (kör sist) ############
 

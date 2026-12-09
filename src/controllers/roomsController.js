@@ -2,6 +2,7 @@ import { Room } from "../models/Room.js";
 import { Booking } from "../models/Booking.js";
 import { httpError } from "../utils/httpError.js";
 import { isId } from "../utils/validation.js";
+import { notifyBooking } from "../socket.js";
 
 // GET /rooms: alla inloggade får se rummen, annars kan ingen boka
 export async function listRooms(req, res) {
@@ -42,7 +43,12 @@ export async function updateRoom(req, res) {
 export async function deleteRoom(req, res) {
   const room = isId(req.params.id) ? await Room.findByIdAndDelete(req.params.id) : null;
   if (!room) throw httpError(404, "Rummet finns inte");
-  // Rummets bokningar tas bort också, annars pekar de på ett rum som inte finns
+  // Rummets bokningar tas bort också, annars pekar de på ett rum som inte finns.
+  // De som hade bokat får en notis.
+  const bookings = await Booking.find({ roomId: room._id });
   await Booking.deleteMany({ roomId: room._id });
+  for (const booking of bookings) {
+    notifyBooking("booking:deleted", booking, req.user);
+  }
   res.status(204).end();
 }

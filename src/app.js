@@ -1,9 +1,11 @@
+import path from "node:path";
 import express from "express";
 import { requestLogger } from "./middleware/requestLogger.js";
 import { notFound, errorHandler } from "./middleware/errors.js";
 import { authRouter } from "./routes/auth.js";
 import { roomsRouter } from "./routes/rooms.js";
 import { bookingsRouter } from "./routes/bookings.js";
+import { usersRouter } from "./routes/users.js";
 
 export const app = express();
 
@@ -24,6 +26,10 @@ app.get("/health", (req, res) => {
 app.use(authRouter); // POST /register, POST /login, GET /me
 app.use("/rooms", roomsRouter);
 app.use("/bookings", bookingsRouter);
+app.use("/users", usersRouter);
+
+// Testsidan för notiser: http://localhost:3000/notiser.html
+app.use(express.static(path.join(import.meta.dirname, "..", "public")));
 
 // 4. Ingen rutt matchade
 app.use(notFound);

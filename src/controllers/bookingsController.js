@@ -1,8 +1,10 @@
 import { Booking } from "../models/Booking.js";
 import { Room } from "../models/Room.js";
+import { User } from "../models/User.js";
 import { httpError } from "../utils/httpError.js";
 import { isId } from "../utils/validation.js";
 import { parseTimes, overlapFilter } from "../utils/bookingRules.js";
+import { notifyBooking } from "../socket.js";
 
 // Kastar 409 om rummet redan är bokat någon gång mellan start och end
 async function assertRoomIsFree(roomId, start, end, ignoreId) {
@@ -48,6 +50,11 @@ export async function createBooking(req, res) {
   if (!isId(roomId)) throw httpError(400, "Ange ett giltigt roomId");
   const { start, end } = parseTimes(startTime, endTime);
   if (start < new Date()) throw httpError(400, "Du kan inte boka bakåt i tiden");
+  // En token gäller en timme. Har en Admin tagit bort kontot under tiden
+  // ska det inte gå att boka något mer.
+  if (!(await User.exists({ _id: req.user.id }))) {
+    throw httpError(401, "Kontot finns inte längre");
+  }
   await assertRoomExists(roomId);
   await assertRoomIsFree(roomId, start, end);
 
@@ -59,6 +66,7 @@ export async function createBooking(req, res) {
     startTime: start,
     endTime: end,
   });
+  notifyBooking("booking:created", booking, req.user);
   res.status(201).json(booking);
 }
 
@@ -80,11 +88,13 @@ export async function updateBooking(req, res) {
 
   booking.set({ roomId: newRoomId, startTime: start, endTime: end });
   await booking.save();
+  notifyBooking("booking:updated", booking, req.user);
   res.json(booking);
 }
 
 // DELETE /bookings/:id (ägaren eller Admin)
 export async function deleteBooking(req, res) {
   await req.booking.deleteOne();
+  notifyBooking("booking:deleted", req.booking, req.user);
   res.status(204).end();
 }
