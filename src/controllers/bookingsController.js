@@ -1,5 +1,5 @@
-// Vad filen gör: allt som händer med bokningar: lista, visa, skapa, ändra och ta bort.
-// Här görs kontrollerna: giltiga tider (400), att rummet finns (404) och att det är ledigt (409).
+// I den här filen har jag allt som händer med bokningar: lista, visa, skapa, ändra och ta bort.
+// Här gör jag kontrollerna: giltiga tider (400), att rummet finns (404) och att det är ledigt (409).
 import { Booking } from "../models/Booking.js";
 import { Room } from "../models/Room.js";
 import { User } from "../models/User.js";
@@ -8,15 +8,15 @@ import { isId } from "../utils/validation.js";
 import { parseTimes, overlapFilter } from "../utils/bookingRules.js";
 import { notifyBooking } from "../socket.js";
 
-// Kastar 409 om rummet redan är bokat någon gång mellan start och end.
-// Själva krockregeln finns i overlapFilter (utils/bookingRules.js).
+// Är rummet redan bokat någon gång mellan start och end kastar jag 409.
+// Själva krockregeln har jag i overlapFilter (utils/bookingRules.js).
 async function assertRoomIsFree(roomId, start, end, ignoreId) {
   if (await Booking.exists(overlapFilter(roomId, start, end, ignoreId))) {
     throw httpError(409, "Rummet är redan bokat den tiden");
   }
 }
 
-// Kastar 404 om rummet inte finns
+// Finns inte rummet kastar jag 404
 async function assertRoomExists(roomId) {
   if (!(await Room.exists({ _id: roomId }))) {
     throw httpError(404, "Rummet finns inte");
@@ -34,11 +34,11 @@ const withDetails = [
 // En Admin kan också välja en användare: GET /bookings?userId=...
 export async function listBookings(req, res) {
   const isAdmin = req.user.role === "Admin";
-  // Filtret bestämmer vilka bokningar som hämtas. Ett tomt filter {} betyder alla.
+  // Filtret bestämmer vilka bokningar jag hämtar. Ett tomt filter {} betyder alla.
   const filter = isAdmin ? {} : { userId: req.user.id };
   if (isAdmin && isId(req.query.userId)) filter.userId = req.query.userId;
 
-  // Sorterade på starttid, tidigast först
+  // Jag sorterar på starttid, tidigast först
   const bookings = await Booking.find(filter).sort({ startTime: 1 }).populate(withDetails);
   res.json(bookings);
 }
@@ -49,8 +49,8 @@ export async function getBooking(req, res) {
   res.json(req.booking);
 }
 
-// POST /bookings: skapar en bokning.
-// Kontrollerna görs i ordning, och det första felet stoppar allt.
+// POST /bookings: här skapar jag en bokning.
+// Jag gör kontrollerna i ordning, och det första felet stoppar allt.
 export async function createBooking(req, res) {
   const { roomId, startTime, endTime } = req.body ?? {};
 
@@ -70,7 +70,7 @@ export async function createBooking(req, res) {
   // 6. Är rummet ledigt? (409)
   await assertRoomIsFree(roomId, start, end);
 
-  // 7. Spara. userId tas från token, aldrig från bodyn.
+  // 7. Jag sparar bokningen. userId tar jag från token, aldrig från bodyn.
   //    Annars skulle vem som helst kunna boka i någon annans namn.
   const booking = await Booking.create({
     roomId,
@@ -78,16 +78,16 @@ export async function createBooking(req, res) {
     startTime: start,
     endTime: end,
   });
-  // 8. Skicka en notis till ägaren och alla admins (se socket.js)
+  // 8. Jag skickar en notis till ägaren och alla admins (se socket.js)
   notifyBooking("booking:created", booking, req.user);
   res.status(201).json(booking);
 }
 
-// PUT /bookings/:id (ägaren eller Admin): ändrar en bokning.
+// PUT /bookings/:id (ägaren eller Admin): här ändrar jag en bokning.
 // Fält som inte skickas behåller sitt gamla värde.
 // ?? betyder "använd det till höger om det till vänster saknas".
 export async function updateBooking(req, res) {
-  const booking = req.booking; // redan hämtad och kontrollerad av loadOwnBooking
+  const booking = req.booking; // redan hämtad och kollad av loadOwnBooking
   const { roomId, startTime, endTime } = req.body ?? {};
 
   // Samma kontroller som när bokningen skapades
@@ -98,17 +98,17 @@ export async function updateBooking(req, res) {
     throw httpError(400, "Du kan inte boka bakåt i tiden");
   }
   if (roomId !== undefined) await assertRoomExists(newRoomId);
-  // booking._id skickas med, så att bokningen inte räknas som en krock med sig själv
+  // Jag skickar med booking._id, så att bokningen inte räknas som en krock med sig själv
   await assertRoomIsFree(newRoomId, start, end, booking._id);
 
-  // Spara ändringen och skicka en notis
+  // Jag sparar ändringen och skickar en notis
   booking.set({ roomId: newRoomId, startTime: start, endTime: end });
   await booking.save();
   notifyBooking("booking:updated", booking, req.user);
   res.json(booking);
 }
 
-// DELETE /bookings/:id (ägaren eller Admin): tar bort en bokning och skickar en notis
+// DELETE /bookings/:id (ägaren eller Admin): jag tar bort bokningen och skickar en notis
 export async function deleteBooking(req, res) {
   await req.booking.deleteOne();
   notifyBooking("booking:deleted", req.booking, req.user);

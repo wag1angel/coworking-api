@@ -1,13 +1,13 @@
-// Vad filen gör: testsidan för notiserna (public/notiser.html).
-// 1. Loggar in via API:t och får en token.
-// 2. Ansluter med socket.io och skickar med token.
-// 3. Visar varje notis som en rad i listan.
+// Det här är min testsida för notiserna (public/notiser.html).
+// 1. Den loggar in via API:t och får en token.
+// 2. Den ansluter med socket.io och skickar med token.
+// 3. Den visar varje notis som en rad i listan.
 const form = document.querySelector("#login");
 const statusText = document.querySelector("#status");
 const list = document.querySelector("#list");
-let socket; // anslutningen, sätts när man har loggat in
+let socket; // anslutningen, den sätts när man har loggat in
 
-// Körs när man klickar på "Logga in och lyssna"
+// Det här körs när man klickar på "Logga in och lyssna"
 form.addEventListener("submit", async (event) => {
   event.preventDefault(); // ladda inte om sidan
 
@@ -25,7 +25,7 @@ form.addEventListener("submit", async (event) => {
   }
 
   // 2. Stäng en gammal anslutning och öppna en ny med token.
-  //    Servern kontrollerar token i io.use innan anslutningen godkänns.
+  //    Servern kollar token i io.use innan anslutningen godkänns.
   socket?.disconnect();
   socket = io({ auth: { token: data.token } });
 
@@ -42,7 +42,7 @@ form.addEventListener("submit", async (event) => {
   }
 });
 
-// Lägger en notis överst i listan, med tiderna i svensk tid
+// Den här lägger en notis överst i listan, med tiderna i svensk tid
 function show(note) {
   const time = (value) => new Date(value).toLocaleString("sv-SE");
   const item = document.createElement("li");

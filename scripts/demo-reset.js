@@ -1,8 +1,8 @@
-// Vad skriptet gör: återställer databasen inför en redovisning eller demo.
+// Det här skriptet återställer databasen innan jag redovisar eller visar en demo.
 // Det tar bort alla bokningar, rum och användare, lägger in fyra exempelrum
 // och skapar en Admin (chefen / hemligt123).
-// OBS: allt annat i databasen försvinner. Kör bara mot din egen testdatabas.
-// Kör: node --env-file=.env scripts/demo-reset.js
+// OBS: allt annat i databasen försvinner, så jag kör det bara mot min egen testdatabas.
+// Jag kör det med: node --env-file=.env scripts/demo-reset.js
 import mongoose from "mongoose";
 import { createClient } from "redis";
 import { connectDB } from "../src/config/db.js";
@@ -12,12 +12,12 @@ import { Booking } from "../src/models/Booking.js";
 
 await connectDB();
 
-// 1. Töm databasen. Ett tomt filter {} betyder "alla".
+// 1. Jag tömmer databasen. Ett tomt filter {} betyder "alla".
 await Booking.deleteMany({});
 await Room.deleteMany({});
 await User.deleteMany({});
 
-// 2. Lägg in fyra exempelrum
+// 2. Jag lägger in fyra exempelrum
 await Room.insertMany([
   { name: "Konferensrum 1", capacity: 8, type: "conference" },
   { name: "Konferensrum 2", capacity: 4, type: "conference" },
@@ -25,11 +25,11 @@ await Room.insertMany([
   { name: "Arbetsplats A2", capacity: 1, type: "workspace" },
 ]);
 
-// 3. Skapa en Admin. En Admin skapas bara här på servern, aldrig via API:t.
+// 3. Jag skapar en Admin. En Admin skapas bara här på servern, aldrig via API:t.
 //    create() går genom pre("save"), så lösenordet hashas med bcrypt.
 await User.create({ username: "chefen", password: "hemligt123", role: "Admin" });
 
-// 4. Används Redis: släng den cachade rumslistan, så att ingen ser de gamla rummen.
+// 4. Om jag använder Redis slänger jag den cachade rumslistan, så att ingen ser de gamla rummen.
 //    reconnectStrategy: false gör att skriptet inte väntar om Redis inte körs.
 if (process.env.REDIS_URL) {
   const client = createClient({ url: process.env.REDIS_URL, socket: { reconnectStrategy: false } });

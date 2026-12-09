@@ -1,18 +1,21 @@
-# Testa API:t med tillägget REST Client i VS Code:
-# klicka på "Send Request" ovanför varje förfrågan.
-# Testa felen lika noga som det som fungerar.
-# Får du 429 har du loggat in för många gånger: starta om servern
-# (räknaren ligger i minnet) eller vänta en kvart.
+# Här testar jag API:t med tillägget REST Client i VS Code:
+# jag klickar på "Send Request" ovanför varje förfrågan.
+# Jag testar felen lika noga som det som fungerar.
+# Får jag 429 har jag loggat in för många gånger. Då startar jag om servern
+# (räknaren ligger i minnet) eller väntar en kvart.
 
 @baseUrl = http://localhost:3000
 
 ### Startsidan → 200
+# Visar att servern är igång.
 GET {{baseUrl}}/
 
 ### En adress som inte finns → 404
+# Ingen rutt matchar, så notFound i errors.js svarar 404.
 GET {{baseUrl}}/finns-inte
 
 ### Trasig JSON → 400
+# express.json kan inte läsa bodyn, och min felhanterare gör om det till 400.
 POST {{baseUrl}}/register
 Content-Type: application/json
 
@@ -22,42 +25,49 @@ Content-Type: application/json
 ############ Registrering och inloggning ############
 
 ### Registrera anna → 201 (id, namn och roll, ingen hash)
+# Lösenordet hashas med bcrypt, och hashen syns aldrig i svaret.
 POST {{baseUrl}}/register
 Content-Type: application/json
 
 { "username": "anna", "password": "hemligt123" }
 
 ### Samma namn igen → 409
+# Användarnamnet måste vara unikt. 409 betyder krock med något som redan finns.
 POST {{baseUrl}}/register
 Content-Type: application/json
 
 { "username": "anna", "password": "hemligt123" }
 
 ### Försök bli Admin vid registrering → 201, men role blir "User"
+# Servern bestämmer rollen, så "role" i bodyn ignorerar jag.
 POST {{baseUrl}}/register
 Content-Type: application/json
 
 { "username": "hackare", "password": "hemligt123", "role": "Admin" }
 
 ### För kort lösenord → 400
+# Lösenordet ska vara 8–72 tecken.
 POST {{baseUrl}}/register
 Content-Type: application/json
 
 { "username": "bertil", "password": "kort" }
 
 ### Injektionsförsök med ett objekt i stället för text → 400
+# isText stoppar objekt innan de når databasen (NoSQL-injektion).
 POST {{baseUrl}}/login
 Content-Type: application/json
 
 { "username": { "$ne": null }, "password": "vadsomhelst" }
 
 ### Fel lösenord → 401
+# Jag ger samma svar för fel namn och fel lösenord, så att ingen kan ta reda på vilka namn som finns.
 POST {{baseUrl}}/login
 Content-Type: application/json
 
 { "username": "anna", "password": "fel-lösenord" }
 
 ### Logga in som anna → 200 { token }
+# Ger en JWT som gäller en timme. Jag sparar den i annaToken nedanför.
 # @name loginAnna
 POST {{baseUrl}}/login
 Content-Type: application/json
@@ -68,29 +78,34 @@ Content-Type: application/json
 @annaToken = {{loginAnna.response.body.$.token}}
 
 ### Vem är jag? Utan token → 401
+# requireAuth: ingen token ger 401.
 GET {{baseUrl}}/me
 
 ### Vem är jag? Med annas token → 200
+# Visar vad som står i token: id, namn, roll, iat och exp.
 GET {{baseUrl}}/me
 Authorization: Bearer {{annaToken}}
 
 ### Trasig token → 401
+# jwt.verify märker att signaturen inte stämmer.
 GET {{baseUrl}}/me
 Authorization: Bearer abc.def.ghi
 
 
 ############ Rum ############
-# Gör först en Admin. Registrera "chefen" här nedanför och kör sedan i terminalen:
+# Först gör jag en Admin. Jag registrerar "chefen" här nedanför och kör sedan i terminalen:
 #   npm run make-admin -- chefen
-# Logga sedan in som chefen.
+# Sedan loggar jag in som chefen.
 
 ### Registrera chefen → 201
+# chefen blir User först. Sedan gör jag honom till Admin med make-admin.
 POST {{baseUrl}}/register
 Content-Type: application/json
 
 { "username": "chefen", "password": "hemligt123" }
 
 ### Logga in som chefen (efter make-admin) → 200, role ska vara "Admin"
+# Jag måste logga in igen efter make-admin, för rollen ligger i token.
 # @name loginAdmin
 POST {{baseUrl}}/login
 Content-Type: application/json
@@ -101,6 +116,7 @@ Content-Type: application/json
 @adminToken = {{loginAdmin.response.body.$.token}}
 
 ### Skapa ett rum som Admin → 201
+# Bara Admin får skapa rum. Rummets id sparar jag i roomId nedanför.
 # @name createRoom
 POST {{baseUrl}}/rooms
 Authorization: Bearer {{adminToken}}
@@ -112,6 +128,7 @@ Content-Type: application/json
 @roomId = {{createRoom.response.body.$._id}}
 
 ### Skapa ett rum som anna → 403
+# Inloggad men fel roll: requireRole ger 403.
 POST {{baseUrl}}/rooms
 Authorization: Bearer {{annaToken}}
 Content-Type: application/json
@@ -119,12 +136,14 @@ Content-Type: application/json
 { "name": "Annas rum", "capacity": 2, "type": "workspace" }
 
 ### Skapa ett rum utan token → 401
+# Ingen token: requireAuth ger 401 innan rollen ens kollas.
 POST {{baseUrl}}/rooms
 Content-Type: application/json
 
 { "name": "Rum utan token", "capacity": 2, "type": "workspace" }
 
 ### Fel typ → 400
+# type får bara vara workspace eller conference.
 POST {{baseUrl}}/rooms
 Authorization: Bearer {{adminToken}}
 Content-Type: application/json
@@ -132,6 +151,7 @@ Content-Type: application/json
 { "name": "Rum X", "capacity": 4, "type": "kontor" }
 
 ### Fält saknas → 400
+# capacity och type krävs i schemat.
 POST {{baseUrl}}/rooms
 Authorization: Bearer {{adminToken}}
 Content-Type: application/json
@@ -139,22 +159,27 @@ Content-Type: application/json
 { "name": "Rum Y" }
 
 ### Lista rummen som anna → 200 (headern X-Cache: MISS första gången)
+# Alla inloggade får se rummen. MISS betyder att svaret kom från databasen.
 GET {{baseUrl}}/rooms
 Authorization: Bearer {{annaToken}}
 
 ### Lista rummen igen inom 60 sekunder → X-Cache: HIT, svaret kom från Redis
+# Utan Redis blir det MISS igen, men allt fungerar ändå.
 GET {{baseUrl}}/rooms
 Authorization: Bearer {{annaToken}}
 
 ### Ett rum → 200
+# Hämtar ett rum med dess id.
 GET {{baseUrl}}/rooms/{{roomId}}
 Authorization: Bearer {{annaToken}}
 
 ### Ett rum som inte finns → 404
+# Id:t ser rätt ut, men det finns inget rum med det.
 GET {{baseUrl}}/rooms/000000000000000000000000
 Authorization: Bearer {{annaToken}}
 
 ### Uppdatera kapaciteten → 200, namnet är kvar
+# Jag skickar bara capacity. Fält som inte skickas behåller sitt gamla värde.
 PUT {{baseUrl}}/rooms/{{roomId}}
 Authorization: Bearer {{adminToken}}
 Content-Type: application/json
@@ -162,6 +187,7 @@ Content-Type: application/json
 { "capacity": 10 }
 
 ### Kapacitet under 1 → 400
+# Schemats regler kollas även när man ändrar.
 PUT {{baseUrl}}/rooms/{{roomId}}
 Authorization: Bearer {{adminToken}}
 Content-Type: application/json
@@ -169,16 +195,18 @@ Content-Type: application/json
 { "capacity": 0 }
 
 ### Ta bort rummet som anna → 403
+# Bara Admin får ta bort rum.
 DELETE {{baseUrl}}/rooms/{{roomId}}
 Authorization: Bearer {{annaToken}}
 
 
 ############ Bokningar ############
-# Datumen skrivs i ISO-format. Z betyder UTC, svensk vintertid är +01:00.
-# Vill du se notiserna: öppna http://localhost:3000/notiser.html,
-# logga in som anna eller chefen och kör sedan förfrågningarna här.
+# Datumen skriver jag i ISO-format. Z betyder UTC, svensk vintertid är +01:00.
+# Vill jag se notiserna öppnar jag http://localhost:3000/notiser.html,
+# loggar in som anna eller chefen och kör sedan förfrågningarna här.
 
 ### Logga in som hackare (en vanlig användare till) → 200
+# En andra vanlig användare, så att jag kan testa ägarskap.
 # @name loginHackare
 POST {{baseUrl}}/login
 Content-Type: application/json
@@ -190,6 +218,7 @@ Content-Type: application/json
 @hackareId = {{loginHackare.response.body.$.user._id}}
 
 ### Anna bokar rummet 09–11 → 201
+# userId tar jag från token, inte från bodyn. Bokningens id sparar jag i bookingId.
 # @name createBooking
 POST {{baseUrl}}/bookings
 Authorization: Bearer {{annaToken}}
@@ -201,6 +230,7 @@ Content-Type: application/json
 @bookingId = {{createBooking.response.body.$._id}}
 
 ### Samma tid igen → 409, rummet är upptaget
+# Krockregeln: samma tid i samma rum.
 POST {{baseUrl}}/bookings
 Authorization: Bearer {{hackareToken}}
 Content-Type: application/json
@@ -208,6 +238,7 @@ Content-Type: application/json
 { "roomId": "{{roomId}}", "startTime": "2027-01-15T09:00:00Z", "endTime": "2027-01-15T11:00:00Z" }
 
 ### Delvis samma tid, 10–12 → 409
+# Även en delvis krock stoppas: annas 9–11 börjar innan 12 och slutar efter 10.
 POST {{baseUrl}}/bookings
 Authorization: Bearer {{hackareToken}}
 Content-Type: application/json
@@ -215,6 +246,7 @@ Content-Type: application/json
 { "roomId": "{{roomId}}", "startTime": "2027-01-15T10:00:00Z", "endTime": "2027-01-15T12:00:00Z" }
 
 ### Direkt efter, 11–12 → 201, krockar inte
+# Ingen krock: annas bokning slutar precis när hackares börjar.
 POST {{baseUrl}}/bookings
 Authorization: Bearer {{hackareToken}}
 Content-Type: application/json
@@ -222,6 +254,7 @@ Content-Type: application/json
 { "roomId": "{{roomId}}", "startTime": "2027-01-15T11:00:00Z", "endTime": "2027-01-15T12:00:00Z" }
 
 ### Sluttid före starttid → 400
+# Sluttiden måste vara efter starttiden.
 POST {{baseUrl}}/bookings
 Authorization: Bearer {{annaToken}}
 Content-Type: application/json
@@ -229,6 +262,7 @@ Content-Type: application/json
 { "roomId": "{{roomId}}", "startTime": "2027-01-15T14:00:00Z", "endTime": "2027-01-15T13:00:00Z" }
 
 ### Bakåt i tiden → 400
+# Man kan inte boka en tid som redan har varit.
 POST {{baseUrl}}/bookings
 Authorization: Bearer {{annaToken}}
 Content-Type: application/json
@@ -236,6 +270,7 @@ Content-Type: application/json
 { "roomId": "{{roomId}}", "startTime": "2020-01-15T09:00:00Z", "endTime": "2020-01-15T10:00:00Z" }
 
 ### Datum som inte går att läsa → 400
+# Tiderna måste gå att läsa som datum.
 POST {{baseUrl}}/bookings
 Authorization: Bearer {{annaToken}}
 Content-Type: application/json
@@ -243,6 +278,7 @@ Content-Type: application/json
 { "roomId": "{{roomId}}", "startTime": "imorgon", "endTime": "övermorgon" }
 
 ### Rum som inte finns → 404
+# Rummet måste finnas för att man ska kunna boka det.
 POST {{baseUrl}}/bookings
 Authorization: Bearer {{annaToken}}
 Content-Type: application/json
@@ -250,18 +286,22 @@ Content-Type: application/json
 { "roomId": "000000000000000000000000", "startTime": "2027-01-15T13:00:00Z", "endTime": "2027-01-15T14:00:00Z" }
 
 ### Annas bokningar → 200, bara hennes egna
+# En vanlig användare ser bara sina egna bokningar.
 GET {{baseUrl}}/bookings
 Authorization: Bearer {{annaToken}}
 
 ### Alla bokningar som Admin → 200
+# Admin ser alla bokningar.
 GET {{baseUrl}}/bookings
 Authorization: Bearer {{adminToken}}
 
 ### Hackare försöker läsa annas bokning → 403
+# loadOwnBooking: bara ägaren eller Admin får se den.
 GET {{baseUrl}}/bookings/{{bookingId}}
 Authorization: Bearer {{hackareToken}}
 
 ### Hackare försöker ändra annas bokning → 403
+# Samma kontroll när man ändrar.
 PUT {{baseUrl}}/bookings/{{bookingId}}
 Authorization: Bearer {{hackareToken}}
 Content-Type: application/json
@@ -269,6 +309,7 @@ Content-Type: application/json
 { "startTime": "2027-01-15T13:00:00Z", "endTime": "2027-01-15T14:00:00Z" }
 
 ### Anna förlänger till 12 → 409, krockar med hackares 11–12
+# Den nya tiden 9–12 krockar med hackares bokning 11–12.
 PUT {{baseUrl}}/bookings/{{bookingId}}
 Authorization: Bearer {{annaToken}}
 Content-Type: application/json
@@ -276,6 +317,7 @@ Content-Type: application/json
 { "endTime": "2027-01-15T12:00:00Z" }
 
 ### Anna flyttar sin bokning till 13–14 → 200
+# Ingen krock. Bokningen räknas inte som en krock med sig själv.
 PUT {{baseUrl}}/bookings/{{bookingId}}
 Authorization: Bearer {{annaToken}}
 Content-Type: application/json
@@ -283,40 +325,49 @@ Content-Type: application/json
 { "startTime": "2027-01-15T13:00:00Z", "endTime": "2027-01-15T14:00:00Z" }
 
 ### Hackare försöker ta bort annas bokning → 403
+# Samma kontroll när man tar bort.
 DELETE {{baseUrl}}/bookings/{{bookingId}}
 Authorization: Bearer {{hackareToken}}
 
 ### Admin tar bort annas bokning → 204
+# Admin får ta bort alla bokningar. 204 betyder borttaget, utan innehåll i svaret.
 DELETE {{baseUrl}}/bookings/{{bookingId}}
 Authorization: Bearer {{adminToken}}
 
 ### Samma igen → 404
+# Bokningen finns inte längre.
 DELETE {{baseUrl}}/bookings/{{bookingId}}
 Authorization: Bearer {{adminToken}}
 
 ############ Användare (bara Admin) ############
 
 ### Alla användare som Admin → 200, utan lösenord
+# Jag tar bort hasharna innan svaret skickas, så att inga lösenord syns.
 GET {{baseUrl}}/users
 Authorization: Bearer {{adminToken}}
 
 ### Alla användare som anna → 403
+# Bara Admin får se användarna.
 GET {{baseUrl}}/users
 Authorization: Bearer {{annaToken}}
 
 ### Annas bokningar, sett av Admin → 200
+# Admin kan välja en användares bokningar med ?userId=.
 GET {{baseUrl}}/bookings?userId={{loginAnna.response.body.$.user._id}}
 Authorization: Bearer {{adminToken}}
 
 ### Admin försöker ta bort sig själv → 400
+# Annars kan det sluta utan någon Admin.
 DELETE {{baseUrl}}/users/{{loginAdmin.response.body.$.user._id}}
 Authorization: Bearer {{adminToken}}
 
 ### Ta bort hackare som Admin → 204, hans bokningar tas bort också
+# Ingen persondata blir kvar när jag tar bort en användare.
 DELETE {{baseUrl}}/users/{{hackareId}}
 Authorization: Bearer {{adminToken}}
 
 ### Hackares gamla token kan inte boka längre → 401
+# Token gäller en timme, så jag kollar att kontot finns innan en bokning sparas.
 POST {{baseUrl}}/bookings
 Authorization: Bearer {{hackareToken}}
 Content-Type: application/json
@@ -326,5 +377,6 @@ Content-Type: application/json
 ############ Städa (kör sist) ############
 
 ### Ta bort rummet som Admin → 204 (rummets bokningar tas bort också)
+# Rummets bokningar tas bort samtidigt, så inget pekar på ett rum som inte finns.
 DELETE {{baseUrl}}/rooms/{{roomId}}
 Authorization: Bearer {{adminToken}}

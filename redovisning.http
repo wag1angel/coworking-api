@@ -1,0 +1,213 @@
+# Mitt redovisningsflöde för Coworking-API
+# Först kör jag i terminalen: node --env-file=.env scripts/demo-reset.js
+# Då finns 4 rum, inga bokningar och en Admin (chefen / hemligt123).
+# Jag klickar på Send Request under varje rubrik, uppifrån och ner.
+# Ordning: 1 inloggning → 2 rum → 3 bokningar → 4 användare → 5 extra om jag har tid.
+# Tiderna skriver jag i svensk tid (+01:00). Svaret visar dem i UTC (Z), en timme tidigare.
+
+@baseUrl = http://localhost:3000
+
+
+############ 1. Inloggning och roller ############
+
+### 1. Utan inloggning → 401
+# Allt utom registrering och inloggning kräver token. Utan token vet servern inte vem jag är.
+GET {{baseUrl}}/rooms
+
+### 2. Registrera lisa och försök bli Admin → 201, men rollen blir User
+# Här visar jag att servern bestämmer rollen, inte klienten. Lösenordet hashas med bcrypt och syns aldrig i svaret.
+POST {{baseUrl}}/register
+Content-Type: application/json
+
+{ "username": "lisa", "password": "hemligt123", "role": "Admin" }
+
+### 3. Logga in som lisa → 200 och en token
+# bcrypt jämför lösenordet med hashen. Rätt lösenord ger en JWT som gäller en timme.
+# REST Client sparar token åt mig och skickar den i headern Authorization: Bearer.
+# @name loginLisa
+POST {{baseUrl}}/login
+Content-Type: application/json
+
+{ "username": "lisa", "password": "hemligt123" }
+
+###
+@lisaToken = {{loginLisa.response.body.$.token}}
+
+### 4. Vem är jag? → 200, det här står i lisas token
+# Här ser jag vad som står i token: id, namn och roll. exp minus iat är 3600 sekunder, alltså en timme.
+GET {{baseUrl}}/me
+Authorization: Bearer {{lisaToken}}
+
+### 5. Logga in som chefen → 200, rollen är Admin
+# chefen är Admin. En Admin kan jag bara skapa på servern med npm run make-admin, aldrig via API:t.
+# @name loginChef
+POST {{baseUrl}}/login
+Content-Type: application/json
+
+{ "username": "chefen", "password": "hemligt123" }
+
+###
+@chefToken = {{loginChef.response.body.$.token}}
+
+# Nu loggar jag in som lisa i den ena notisfliken i Brave och som chefen i den andra.
+
+
+############ 2. Rum ############
+
+### 6. Lisa listar rummen → 200, fyra rum
+# Alla inloggade får se rummen, annars går det inte att boka.
+GET {{baseUrl}}/rooms
+Authorization: Bearer {{lisaToken}}
+
+### 7. Lisa försöker skapa ett rum → 403, bara Admin får
+# 401 = servern vet inte vem du är. 403 = den vet, men du får inte. Det är RBAC.
+POST {{baseUrl}}/rooms
+Authorization: Bearer {{lisaToken}}
+Content-Type: application/json
+
+{ "name": "Lisas rum", "capacity": 2, "type": "workspace" }
+
+### 8. Chefen skapar Projektrummet → 201
+# Schemat kollar att capacity är minst 1 och att type är workspace eller conference.
+# @name createRoom
+POST {{baseUrl}}/rooms
+Authorization: Bearer {{chefToken}}
+Content-Type: application/json
+
+{ "name": "Projektrummet", "capacity": 6, "type": "conference" }
+
+###
+@roomId = {{createRoom.response.body.$._id}}
+
+
+############ 3. Bokningar ############
+
+### 9. Lisa bokar Projektrummet 10–12 → 201, notis i båda flikarna
+# userId tar jag från token, inte från bodyn. Notisen kommer direkt via socket.io.
+# @name lisaBooking
+POST {{baseUrl}}/bookings
+Authorization: Bearer {{lisaToken}}
+Content-Type: application/json
+
+{ "roomId": "{{roomId}}", "startTime": "2027-01-20T10:00:00+01:00", "endTime": "2027-01-20T12:00:00+01:00" }
+
+###
+@bookingId = {{lisaBooking.response.body.$._id}}
+
+### 10. Registrera omar → 201
+# En till vanlig användare, så att jag kan visa ägarskap.
+POST {{baseUrl}}/register
+Content-Type: application/json
+
+{ "username": "omar", "password": "hemligt123" }
+
+### 11. Logga in som omar → 200
+# @name loginOmar
+POST {{baseUrl}}/login
+Content-Type: application/json
+
+{ "username": "omar", "password": "hemligt123" }
+
+###
+@omarToken = {{loginOmar.response.body.$.token}}
+@omarId = {{loginOmar.response.body.$.user._id}}
+
+### 12. Omar bokar 11–13 → 409, krockar med lisas bokning
+# Krock: lisas bokning börjar innan omars slutar och slutar efter att omars börjar.
+POST {{baseUrl}}/bookings
+Authorization: Bearer {{omarToken}}
+Content-Type: application/json
+
+{ "roomId": "{{roomId}}", "startTime": "2027-01-20T11:00:00+01:00", "endTime": "2027-01-20T13:00:00+01:00" }
+
+### 13. Omar bokar 12–13 → 201, direkt efter lisa går bra
+# Ingen krock: lisas slutar precis när omars börjar. Notisen går bara till omar och admins.
+POST {{baseUrl}}/bookings
+Authorization: Bearer {{omarToken}}
+Content-Type: application/json
+
+{ "roomId": "{{roomId}}", "startTime": "2027-01-20T12:00:00+01:00", "endTime": "2027-01-20T13:00:00+01:00" }
+
+### 14. Omar försöker ändra lisas bokning → 403, den är inte hans
+# Bara ägaren eller Admin får ändra. Det kollar jag i loadOwnBooking.
+PUT {{baseUrl}}/bookings/{{bookingId}}
+Authorization: Bearer {{omarToken}}
+Content-Type: application/json
+
+{ "startTime": "2027-01-20T14:00:00+01:00", "endTime": "2027-01-20T15:00:00+01:00" }
+
+### 15. Sluttid före starttid → 400
+# Jag kollar tiderna innan något sparas. Sluttiden måste vara efter starttiden.
+POST {{baseUrl}}/bookings
+Authorization: Bearer {{lisaToken}}
+Content-Type: application/json
+
+{ "roomId": "{{roomId}}", "startTime": "2027-01-20T15:00:00+01:00", "endTime": "2027-01-20T14:00:00+01:00" }
+
+### 16. Lisa ser sina bokningar → 200, bara sin egen
+# En vanlig användare ser bara sina egna bokningar.
+GET {{baseUrl}}/bookings
+Authorization: Bearer {{lisaToken}}
+
+### 17. Chefen ser alla bokningar → 200, både lisas och omars
+# Admin ser alla, med rummets och användarens namn.
+GET {{baseUrl}}/bookings
+Authorization: Bearer {{chefToken}}
+
+### 18. Lisa flyttar sin bokning till 14–15 → 200, notis i båda flikarna
+# Samma kontroller som när man bokar. Bokningen räknas inte som en krock med sig själv.
+PUT {{baseUrl}}/bookings/{{bookingId}}
+Authorization: Bearer {{lisaToken}}
+Content-Type: application/json
+
+{ "startTime": "2027-01-20T14:00:00+01:00", "endTime": "2027-01-20T15:00:00+01:00" }
+
+### 19. Chefen tar bort lisas bokning → 204, notis i båda flikarna
+# Admin får ta bort alla bokningar. 204 betyder borttaget, utan innehåll i svaret.
+DELETE {{baseUrl}}/bookings/{{bookingId}}
+Authorization: Bearer {{chefToken}}
+
+
+############ 4. Användare (bara Admin) ############
+
+### 20. Chefen listar användarna → 200, inga lösenord
+# Bara Admin. Jag tar bort lösenordshasharna innan svaret skickas.
+GET {{baseUrl}}/users
+Authorization: Bearer {{chefToken}}
+
+### 21. Chefen tar bort omar → 204, hans bokning försvinner också
+# Jag tar bort användarens bokningar samtidigt, så att ingen persondata blir kvar.
+DELETE {{baseUrl}}/users/{{omarId}}
+Authorization: Bearer {{chefToken}}
+
+### 22. Omars gamla token kan inte boka → 401
+# En token gäller en timme även om kontot är borta. Därför kollar jag att kontot finns.
+POST {{baseUrl}}/bookings
+Authorization: Bearer {{omarToken}}
+Content-Type: application/json
+
+{ "roomId": "{{roomId}}", "startTime": "2027-01-20T16:00:00+01:00", "endTime": "2027-01-20T17:00:00+01:00" }
+
+
+############ 5. Extra, om tid finns ############
+
+### 23. Injektionsförsök med ett objekt → 400
+# Ett objekt i stället för text stoppar jag innan det når databasen. Det kallas NoSQL-injektion.
+POST {{baseUrl}}/login
+Content-Type: application/json
+
+{ "username": { "$ne": null }, "password": "vadsomhelst" }
+
+### 24. Helmet: titta på headers → ingen X-Powered-By
+# Helmet lägger till säkerhetsheaders och tar bort X-Powered-By.
+GET {{baseUrl}}/
+
+### 25. Lista rummen → X-Cache: MISS
+# MISS betyder att svaret kom från databasen.
+GET {{baseUrl}}/rooms
+Authorization: Bearer {{lisaToken}}
+
+### 26. Lista rummen igen direkt → X-Cache: HIT om Redis körs
+# HIT betyder att svaret kom från Redis-cachen. Utan Redis blir det MISS, men allt fungerar ändå.
+GET {{baseUrl}}/rooms
+Authorization: Bearer {{lisaToken}}

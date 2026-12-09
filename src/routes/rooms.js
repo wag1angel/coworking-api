@@ -1,4 +1,4 @@
-// Vad filen gör: rutterna för rum. Adresserna börjar med /rooms (se app.js).
+// I den här filen har jag rutterna för rum. Adresserna börjar med /rooms (se app.js).
 // Funktionerna efter adressen körs i ordning: först skydden, sist controllern.
 import express from "express";
 import * as rooms from "../controllers/roomsController.js";

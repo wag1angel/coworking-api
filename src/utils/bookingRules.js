@@ -1,16 +1,16 @@
-// Vad filen gör: reglerna för bokningstider.
-// Det är vanliga funktioner utan databas, därför går de att testa i test/bookingRules.test.js.
+// I den här filen har jag reglerna för bokningstider.
+// Det är vanliga funktioner utan databas, därför kan jag testa dem i test/bookingRules.test.js.
 import { httpError } from "./httpError.js";
 
-// Gör om ett värde till ett datum.
+// Här gör jag om ett värde till ett datum.
 // Text som "2027-01-15T09:00:00Z" blir ett datum. Allt annat, till exempel
 // ett objekt, blir ett ogiltigt datum (NaN betyder "inte ett tal").
 function toDate(value) {
   return typeof value === "string" || value instanceof Date ? new Date(value) : new Date(NaN);
 }
 
-// Kontrollerar startTime och endTime.
-// Fel ger 400. Rätt ger tillbaka { start, end } som datum.
+// Här kollar jag startTime och endTime.
+// Är något fel blir det 400. Är allt rätt får jag tillbaka { start, end } som datum.
 export function parseTimes(startTime, endTime) {
   const start = toDate(startTime);
   const end = toDate(endTime);
@@ -26,12 +26,12 @@ export function parseTimes(startTime, endTime) {
   return { start, end };
 }
 
-// KROCKREGELN: bygger en databasfråga som hittar bokningar i samma rum som krockar.
+// KROCKREGELN: här bygger jag en databasfråga som hittar bokningar i samma rum som krockar.
 // Två bokningar krockar om den gamla börjar innan den nya slutar
 // OCH slutar efter att den nya börjar.
 //   $lt betyder mindre än och $gt större än, inte "lika med".
 //   Därför krockar en bokning som slutar 11:00 inte med en som börjar 11:00.
-// ignoreId används när en bokning ändras, så att den inte krockar med sig själv
+// ignoreId använder jag när en bokning ändras, så att den inte krockar med sig själv
 // ($ne betyder inte lika med, alltså "alla bokningar utom den här").
 export function overlapFilter(roomId, start, end, ignoreId) {
   const filter = {

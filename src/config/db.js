@@ -1,5 +1,5 @@
-// Vad filen gör: ansluter till databasen MongoDB Atlas.
-// Länken, med användarnamn och lösenord, ligger i .env som MONGODB_URI.
+// I den här filen ansluter jag till databasen MongoDB Atlas.
+// Länken, med användarnamn och lösenord, har jag i .env som MONGODB_URI.
 import mongoose from "mongoose";
 import { logger } from "./logger.js";
 

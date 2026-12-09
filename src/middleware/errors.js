@@ -1,5 +1,5 @@
-// Vad filen gör: svaren när något går fel.
-// Alla fel i appen hamnar här och blir rätt statuskod och ett tydligt felmeddelande.
+// I den här filen bestämmer jag vad servern svarar när något går fel.
+// Alla fel i appen hamnar här och får rätt statuskod och ett tydligt felmeddelande.
 import { logger } from "../config/logger.js";
 
 // 404: ingen rutt matchade adressen
@@ -8,7 +8,7 @@ export function notFound(req, res) {
 }
 
 // Felhanteraren. Express känner igen den på att den har fyra parametrar, med err först.
-// Den ligger sist i app.js, och Express 5 skickar hit alla fel, även från async-funktioner.
+// Jag har den sist i app.js, och Express 5 skickar hit alla fel, även från async-funktioner.
 export function errorHandler(err, req, res, next) {
   if (res.headersSent) return next(err); // svaret har redan börjat skickas
 
@@ -34,12 +34,12 @@ export function errorHandler(err, req, res, next) {
     return res.status(409).json({ error: "Finns redan" });
   }
 
-  // 400–499: våra egna fel från httpError, till exempel httpError(404, "Rummet finns inte")
+  // 400–499: mina egna fel från httpError, till exempel httpError(404, "Rummet finns inte")
   if (err.status >= 400 && err.status < 500) {
     return res.status(err.status).json({ error: err.message });
   }
 
-  // 500: allt annat är ett fel i servern. Detaljerna loggas, men klienten
+  // 500: allt annat är ett fel i servern. Detaljerna loggar jag, men klienten
   // får aldrig se dem, eftersom de kan avslöja hur koden ser ut.
   logger.error(err.message, { stack: err.stack, url: req.originalUrl });
   res.status(500).json({ error: "Internt serverfel" });

@@ -1,12 +1,12 @@
-// Vad skriptet gör: lägger in fyra exempelrum, men bara om det inte redan finns rum.
-// Kör: npm run seed
+// Det här skriptet lägger in fyra exempelrum, men bara om det inte redan finns rum.
+// Jag kör det med: npm run seed
 import mongoose from "mongoose";
 import { connectDB } from "../src/config/db.js";
 import { Room } from "../src/models/Room.js";
 
 await connectDB();
 
-// Räkna rummen som redan finns
+// Jag räknar rummen som redan finns
 const count = await Room.countDocuments();
 if (count > 0) {
   console.log(`Det finns redan ${count} rum, inget lades till.`);
@@ -20,5 +20,5 @@ if (count > 0) {
   console.log("La till 4 rum.");
 }
 
-// Stäng anslutningen, annars avslutas inte skriptet
+// Jag stänger anslutningen, annars avslutas inte skriptet
 await mongoose.disconnect();

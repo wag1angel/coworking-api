@@ -1,7 +1,7 @@
-// Vad filen gör: begränsar antalet försök på /login och /register.
-// Högst 50 försök per kvart och IP-adress, sedan svarar servern 429.
+// I den här filen begränsar jag antalet försök på /login och /register.
+// Man får högst 50 försök per kvart från samma IP-adress, sedan svarar servern 429.
 // Det gör det svårt att gissa lösenord (brute force) eller skapa massor av konton.
-// Räknaren ligger i minnet, så den nollställs när servern startar om.
+// Räknaren ligger i minnet, så den nollställs när jag startar om servern.
 import { rateLimit } from "express-rate-limit";
 
 export const authLimiter = rateLimit({

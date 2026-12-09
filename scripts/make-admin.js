@@ -1,6 +1,6 @@
-// Vad skriptet gör: gör en registrerad användare till Admin.
-// Rollen sätts här på servern, aldrig av den som registrerar sig.
-// Kör: npm run make-admin -- chefen
+// Det här skriptet gör en registrerad användare till Admin.
+// Rollen sätter jag här på servern. Den som registrerar sig kan aldrig välja den själv.
+// Jag kör det med: npm run make-admin -- chefen
 import mongoose from "mongoose";
 import { connectDB } from "../src/config/db.js";
 import { User } from "../src/models/User.js";
@@ -13,7 +13,7 @@ if (!username) {
 }
 
 await connectDB();
-// Hitta användaren och ändra rollen till Admin
+// Jag hittar användaren och ändrar rollen till Admin
 const user = await User.findOneAndUpdate(
   { username },
   { role: "Admin" },

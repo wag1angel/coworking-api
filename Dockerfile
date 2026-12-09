@@ -1,10 +1,10 @@
-# Steg 1: installera bara paketen som behövs i produktion
+# Steg 1: här installerar jag bara paketen som behövs i produktion
 FROM node:24-alpine AS deps
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci --omit=dev
 
-# Steg 2: den färdiga imagen. Bara det som behövs för att köra kopieras hit.
+# Steg 2: den färdiga imagen. Jag kopierar bara in det som behövs för att köra appen.
 FROM node:24-alpine
 ENV NODE_ENV=production
 WORKDIR /app
@@ -13,8 +13,8 @@ COPY package.json ./
 COPY src ./src
 COPY public ./public
 
-# Appen körs som användaren node, inte root (minsta privilegium).
-# Loggmappen måste därför ägas av node.
+# Jag kör appen som användaren node, inte som root (minsta privilegium).
+# Därför måste node äga loggmappen.
 RUN mkdir logs && chown node:node logs
 USER node
 

@@ -1,4 +1,4 @@
-// Vad filen gör: rutterna för registrering och inloggning.
+// I den här filen har jag rutterna för registrering och inloggning.
 // En rutt är en metod och en adress som pekar på en funktion i en controller.
 import express from "express";
 import * as auth from "../controllers/authController.js";

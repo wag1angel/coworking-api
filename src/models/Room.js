@@ -1,5 +1,5 @@
-// Vad filen gör: beskriver ett rum i databasen.
-// Reglerna kontrolleras när ett rum sparas. Bryter man mot dem blir svaret 400.
+// I den här filen beskriver jag ett rum i databasen.
+// Reglerna kollas när ett rum sparas. Bryter man mot dem blir svaret 400.
 import mongoose from "mongoose";
 
 // Typerna ett rum kan ha

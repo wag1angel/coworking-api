@@ -1,4 +1,4 @@
-# Följer aldrig med in i imagen: hemligheter, lokala paket och sånt som inte behövs för att köra
+# Det här tar jag aldrig med in i imagen: hemligheter, lokala paket och sånt som inte behövs för att köra
 .env
 node_modules
 logs

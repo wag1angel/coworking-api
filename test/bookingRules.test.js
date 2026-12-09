@@ -1,7 +1,7 @@
-// Vad filen gör: enhetstester för tiderna och krockregeln i utils/bookingRules.js.
-// node:test är inbyggt i Node. assert kontrollerar att något stämmer, annars blir testet rött.
+// I den här filen har jag enhetstester för tiderna och krockregeln i utils/bookingRules.js.
+// node:test är inbyggt i Node. assert kollar att något stämmer, annars blir testet rött.
 // Testerna behöver ingen databas, eftersom reglerna är vanliga funktioner.
-// Kör: npm test
+// Jag kör dem med: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseTimes, overlapFilter } from "../src/utils/bookingRules.js";
@@ -35,13 +35,13 @@ test("filtret letar efter krockar i samma rum", () => {
     startTime: { $lt: end },
     endTime: { $gt: start },
   });
-  // Vid uppdatering räknas inte bokningen själv
+  // När en bokning ändras räknas den inte som en krock med sig själv
   assert.deepEqual(overlapFilter("rum1", start, end, "b1")._id, { $ne: "b1" });
 });
 
 // Test 4: krockregeln med klockslag som tal. Den gamla bokningen är 9–11.
 test("regeln bakom filtret", () => {
-  // Samma regel som filtret, i vanlig JavaScript
+  // Samma regel som filtret, fast i vanlig JavaScript
   const krockar = (gammal, ny) => gammal.start < ny.end && gammal.end > ny.start;
   const gammal = { start: 9, end: 11 };
   assert.equal(krockar(gammal, { start: 10, end: 12 }), true); // överlappar slutet
