@@ -1,10 +1,11 @@
-// Gör en registrerad användare till Admin. Rollen sätts av servern,
-// aldrig av den som registrerar sig.
+// Vad skriptet gör: gör en registrerad användare till Admin.
+// Rollen sätts här på servern, aldrig av den som registrerar sig.
 // Kör: npm run make-admin -- chefen
 import mongoose from "mongoose";
 import { connectDB } from "../src/config/db.js";
 import { User } from "../src/models/User.js";
 
+// process.argv[2] är ordet efter kommandot, alltså användarnamnet
 const username = process.argv[2];
 if (!username) {
   console.error("Skriv användarnamnet, till exempel: npm run make-admin -- chefen");
@@ -12,6 +13,7 @@ if (!username) {
 }
 
 await connectDB();
+// Hitta användaren och ändra rollen till Admin
 const user = await User.findOneAndUpdate(
   { username },
   { role: "Admin" },
@@ -19,6 +21,7 @@ const user = await User.findOneAndUpdate(
 );
 
 if (user) {
+  // Rollen ligger i token, så en gammal token har kvar den gamla rollen
   console.log(`${user.username} är nu Admin. Logga in igen för att få en token med den nya rollen.`);
 } else {
   console.log(`Hittade ingen användare som heter ${username}`);

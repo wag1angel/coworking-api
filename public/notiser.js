@@ -1,12 +1,17 @@
-// Testsida för notiserna. Loggar in via API:t och ansluter sedan med socket.io.
+// Vad filen gör: testsidan för notiserna (public/notiser.html).
+// 1. Loggar in via API:t och får en token.
+// 2. Ansluter med socket.io och skickar med token.
+// 3. Visar varje notis som en rad i listan.
 const form = document.querySelector("#login");
 const statusText = document.querySelector("#status");
 const list = document.querySelector("#list");
-let socket;
+let socket; // anslutningen, sätts när man har loggat in
 
+// Körs när man klickar på "Logga in och lyssna"
 form.addEventListener("submit", async (event) => {
-  event.preventDefault();
+  event.preventDefault(); // ladda inte om sidan
 
+  // 1. Logga in med namnet och lösenordet från formuläret
   const credentials = Object.fromEntries(new FormData(form));
   const res = await fetch("/login", {
     method: "POST",
@@ -19,8 +24,8 @@ form.addEventListener("submit", async (event) => {
     return;
   }
 
-  // Stäng en gammal anslutning och öppna en ny med token.
-  // Servern kontrollerar token i io.use innan anslutningen godkänns.
+  // 2. Stäng en gammal anslutning och öppna en ny med token.
+  //    Servern kontrollerar token i io.use innan anslutningen godkänns.
   socket?.disconnect();
   socket = io({ auth: { token: data.token } });
 
@@ -31,11 +36,13 @@ form.addEventListener("submit", async (event) => {
     statusText.textContent = `Kunde inte ansluta: ${err.message}`;
   });
 
+  // 3. Lyssna på de tre händelserna och visa varje notis
   for (const name of ["booking:created", "booking:updated", "booking:deleted"]) {
     socket.on(name, (note) => show(note));
   }
 });
 
+// Lägger en notis överst i listan, med tiderna i svensk tid
 function show(note) {
   const time = (value) => new Date(value).toLocaleString("sv-SE");
   const item = document.createElement("li");

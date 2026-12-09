@@ -1,11 +1,12 @@
+// Vad filen gör: rutterna för användare. Adresserna börjar med /users (se app.js).
 import express from "express";
 import * as users from "../controllers/usersController.js";
 import { requireAuth, requireRole } from "../middleware/auth.js";
 
 export const usersRouter = express.Router();
 
-// Allt här är bara för Admin
+// Allt här är bara för Admin: först inloggad (401), sedan rätt roll (403)
 usersRouter.use(requireAuth, requireRole("Admin"));
 
-usersRouter.get("/", users.listUsers);
-usersRouter.delete("/:id", users.deleteUser);
+usersRouter.get("/", users.listUsers); // lista alla användare
+usersRouter.delete("/:id", users.deleteUser); // ta bort en användare

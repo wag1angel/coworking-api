@@ -1,3 +1,5 @@
+// Vad filen gör: bygger Express-appen.
+// Varje förfrågan går igenom app.use-raderna uppifrån och ner, så ordningen spelar roll.
 import path from "node:path";
 import express from "express";
 import helmet from "helmet";
@@ -10,45 +12,45 @@ import { usersRouter } from "./routes/users.js";
 
 export const app = express();
 
-// Bakom en proxy (som på Render eller Railway) kommer klientens IP-adress
-// i headern X-Forwarded-For, och den behövs för att räkna inloggningsförsök.
-// Därför litar vi bara på den headern i produktion. Lokalt finns ingen proxy,
-// och då skulle vem som helst kunna fejka sin IP-adress och slippa förbi gränsen.
+// Bakom en proxy (som på Render) kommer klientens IP-adress i headern X-Forwarded-For.
+// Den behövs för att räkna inloggningsförsök, men vi litar bara på den i produktion.
+// Lokalt finns ingen proxy, och då skulle vem som helst kunna fejka sin IP-adress.
 if (process.env.NODE_ENV === "production") {
   app.set("trust proxy", 1);
 }
 
-// 1. Säkerhetsheaders i varje svar (Helmet ger inte HTTPS, det gör hostingen).
-// upgrade-insecure-requests stängs av: Safari skickar annars http://localhost
-// vidare till https och testsidan slutar fungera. I produktion kommer HTTPS från hostingen.
+// 1. Helmet: lägger till säkerhetsheaders i varje svar och tar bort X-Powered-By.
+//    upgradeInsecureRequests är avstängd, annars skickar Safari http://localhost vidare till https.
 app.use(
   helmet({
     contentSecurityPolicy: { directives: { upgradeInsecureRequests: null } },
   }),
 );
-// 2. Logga varje förfrågan
+// 2. Loggar varje förfrågan: metod, adress, statuskod och tid
 app.use(requestLogger);
-// 3. Läs JSON-bodyn och lägg den i req.body. Max 10 kB.
+// 3. Gör om JSON-bodyn till ett objekt i req.body. En body större än 10 kB stoppas.
 app.use(express.json({ limit: "10kb" }));
 
 // 4. Rutterna
+// Startsidan: visar att servern är igång
 app.get("/", (req, res) => {
   res.json({ message: "Coworking-API:t är igång!" });
 });
 
+// Hälsokontroll: en hostingtjänst kan fråga här om appen lever
 app.get("/health", (req, res) => {
   res.json({ status: "ok" });
 });
 
 app.use(authRouter); // POST /register, POST /login, GET /me
-app.use("/rooms", roomsRouter);
-app.use("/bookings", bookingsRouter);
-app.use("/users", usersRouter);
+app.use("/rooms", roomsRouter); // allt som börjar med /rooms
+app.use("/bookings", bookingsRouter); // allt som börjar med /bookings
+app.use("/users", usersRouter); // allt som börjar med /users
 
-// Testsidan för notiser: http://localhost:3000/notiser.html
+// 5. Filerna i mappen public, till exempel testsidan http://localhost:3000/notiser.html
 app.use(express.static(path.join(import.meta.dirname, "..", "public")));
 
-// 5. Ingen rutt matchade
+// 6. Ingen rutt matchade adressen: 404
 app.use(notFound);
-// 6. Felhanteraren ligger alltid sist
+// 7. Felhanteraren ligger alltid sist. Alla fel hamnar här och blir rätt statuskod.
 app.use(errorHandler);
