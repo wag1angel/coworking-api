@@ -1,0 +1,8 @@
+# Följer aldrig med in i imagen: hemligheter, lokala paket och sånt som inte behövs för att köra
+.env
+node_modules
+logs
+.git
+test
+requests.http
+*.md
